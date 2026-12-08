@@ -3,7 +3,7 @@
 Changes that affect callers of `llm-agent-loop`, newest first: what changed, and what calling code
 needs to do, if anything.
 
-## Java — unreleased
+## Java 1.0.13 — on `llm-router` 1.0.14
 
 ### Decision models
 
