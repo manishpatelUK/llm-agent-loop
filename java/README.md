@@ -1223,6 +1223,7 @@ Agent agent = Agent.builder(definition).skills(payroll, Skills.spreadsheets()).b
 - **`ConversationStore`, `ConversationCompactor`, `UsageMeter`.** See the sections below.
 - **`MemoryStore`, `Workspace`.** Covered above.
 - **`VectorIndex`, `Embedder`, `ContentScreener`.** Semantic search storage and embeddings (below), and screening outside content (see "Untrusted content").
+- **`DecisionModel`.** Any decision model; see "A custom `DecisionModel`" below.
 
 ### A custom `ProcedureStore`
 
@@ -1283,6 +1284,42 @@ CREATE TABLE vectors (collection text, scope_key text, id text, source text, ver
 Partition by `scope.key()`, as with the other stores. Calls arrive from runs' threads and, under `ON_WRITE_BACKGROUND`, from the indexing thread, so the index must be safe for concurrent use.
 
 **`Embedder`** is one method, `embed(texts)`, returning `Embeddings(vectors, model, provider, inputTokens)`. Implement it to use any embeddings API or a local model, or use `Embedder.router(router, RouteEntry.of(Provider.OPENAI, "text-embedding-3-large"))` to choose a model. Give `model` a stable name: it's stored with every vector, and searches only compare like with like. If you change models, run `reindexWorkspace` to re-embed.
+
+### A custom `DecisionModel`
+
+A `DecisionModel` answers predefined questions about an input with probabilities, not prose. Use it for routing, triage, approvals and screening: anywhere code needs a decision it can act on and a confidence it can threshold. There are three kinds of question:
+
+- **`predicate`:** how likely a statement is true.
+- **`choice`:** one of 2 to 255 options.
+- **`score`:** a level on a rubric of 2 to 10 levels, lowest first.
+
+```java
+DecisionModel decider = DecisionModel.llm(router);          // any chat model, through llm-router
+Decisions d = decider.decide(DecisionRequest.builder()
+        .input(ticketText)                                  // text, or a Map/List/record sent as JSON
+        .choice("department", "Which team should handle this?", "billing", "shipping", "other")
+        .predicate("urgent", "The customer needs a reply today.")
+        .score("severity", "How severe is the problem?", "low", "medium", "high")
+        .build());
+
+Answer.Choice department = d.choice("department");          // .choice(), .confidence(), .probabilities()
+if (department.confidence() < 0.6 || d.probability("urgent") > 0.8) { escalate(); }
+```
+
+- **`DecisionModel.llm(router[, routerConfig])`.** One structured-output call to whichever model the router picks. The model states a probability for each outcome. Choices, scores and confidences are worked out from those (`DecisionMath`). A chat model's probabilities are less well calibrated than a dedicated decision model's, so set thresholds from your own labelled examples.
+- **Dedicated decision APIs.** The request and answer shapes follow what OpenAI's Decisions API and TypeSafe's Jev share, so an adapter is a direct mapping:
+
+  | Here | OpenAI Decisions API | Jev |
+  |---|---|---|
+  | `input` | `input` | `state` |
+  | `Predicate` | `predicate`, answered with `probability` | `noul`, answered with `noul` |
+  | `Choice` | `choice`, with `choices[{value, description}]` | `choice`, with `criteria{option: description}` |
+  | `Score` | `score`, with `levels[{label, description}]` | `score`, with `criteria[...]` |
+  | `Refusal` | `refusal` | — |
+
+  Implement `decide` to call one, and put its reported tokens and cost in `Decisions` for metering.
+- **Errors.** Throw `DecisionException` when there's no answer at all. If the model declines a single question, that question gets an `Answer.Refusal`. `Decisions.probability`, `.choice` and `.score` throw on a refusal, so check `refused(name)` first when your model can refuse.
+- **Testing.** Script `testing.MockDecisionModel` with `answer(Map.of("urgent", new Answer.Predicate(0.9)))`.
 
 ### A custom `ConversationStore` (and compaction)
 

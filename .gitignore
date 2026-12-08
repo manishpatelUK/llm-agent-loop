@@ -31,3 +31,6 @@ logs/
 
 # Claude Code
 .claude/settings.local.json
+
+# graphify knowledge graph output
+graphify-out/

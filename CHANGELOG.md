@@ -3,6 +3,28 @@
 Changes that affect callers of `llm-agent-loop`, newest first: what changed, and what calling code
 needs to do, if anything.
 
+## Java — unreleased
+
+### Decision models
+
+New, and opt-in: nothing needs to change in calling code.
+
+- **`DecisionModel`** (package `decision`) answers predefined questions about an input with probabilities
+  rather than prose. There are three kinds of `Question`, the ones decision-model APIs share:
+  - `Predicate`: how likely a statement is true;
+  - `Choice`: one of 2–255 options;
+  - `Score`: a 2–10 level rubric.
+
+  `Decisions` holds the `Answer`s by question name, plus model, tokens and cost. Choices and scores
+  carry a `confidence` (0–1) to set thresholds against. A model that declines one question returns
+  an `Answer.Refusal` for it.
+- **`DecisionModel.llm(router[, config])`** has any chat model answer through `llm-router` in one
+  structured-output call. Choices, scores and confidences are derived from the model's stated
+  probabilities with `DecisionMath`, using Jev's published confidence definitions.
+- **Adapters.** The request and answer shapes map directly onto OpenAI's Decisions API and TypeSafe's Jev.
+  Implement `DecisionModel` to use either, or anything else; ready-made adapters are on the roadmap.
+- **`testing.MockDecisionModel`** scripts decisions for tests.
+
 ## Java 1.0.12 — on `llm-router` 1.0.14
 
 ### Recall policy and memory metadata

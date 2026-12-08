@@ -33,6 +33,14 @@ far. Remove an item once it ships (and record it in the README's Status section)
   - **YAML** OpenAPI descriptions, which would need a YAML parser as a new dependency.
   - **More OAuth2:** a ready-made authorization-code helper (state, PKCE, code exchange) for apps that
     connect accounts.
+- **More from decision models.** `DecisionModel`, its LLM fallback and `MockDecisionModel` ship. Still to do:
+  - **Provider adapters:** OpenAI's Decisions API (`POST /v1/decisions`, `gpt-6-luna`) and TypeSafe's Jev
+    (`POST /v1/systemone`, `jev-1.14.0`). Both belong in `llm-router` as a `decide` call beside `send` and
+    `embed`, so routing, fallback and pricing come with them; `DecisionModel.router(router, RouteEntry)`
+    would then use them, the way `Embedder.router` does.
+  - **Images** in the input and instructions (both APIs take PNG/JPEG), and Jev's `box` questions.
+  - **Use in the loop:** a `decide` tool, `ToolInterceptor` and `ContentScreener` adapters (a ready-made
+    screener, see below), and `UsagePurpose.DECISION` metering.
 - **Background, scheduled and resumable work.** Runs live on in-process virtual threads: nothing
   survives a restart, nothing runs on a schedule, and a run waiting in `ask_human` is lost on
   redeploy. Needs a persistent task queue, a scheduler interface, and checkpoints so a waiting run
